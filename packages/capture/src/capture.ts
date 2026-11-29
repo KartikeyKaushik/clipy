@@ -260,6 +260,15 @@ async function resolveMac(options: CaptureOptions, base: Omit<CapturePlan, "vide
   return { plans: [{ plan: { ...base, video: { backend: "avfoundation", device }, audio }, label: "avfoundation" }], geometry, warnings, windowCapture: false };
 }
 
+export function windowsVideoPlans(index: number, screen: ScreenInfo | null): CapturePlan["video"][] {
+  const plans: CapturePlan["video"][] = [
+    { backend: "ddagrab", outputIndex: index },
+  ];
+  // Never fall back to full-desktop capture when monitor bounds are unknown.
+  if (screen) plans.push({ backend: "gdigrab", rect: screen });
+  return plans;
+}
+
 async function resolveWindows(options: CaptureOptions, base: Omit<CapturePlan, "video" | "audio">, devices: string, sampler: PointerSampler, env: NodeJS.ProcessEnv): Promise<Resolved> {
   const warnings: string[] = [];
   const source = parseSourceId(options.source);
@@ -291,10 +300,10 @@ async function resolveWindows(options: CaptureOptions, base: Omit<CapturePlan, "
   }
   const geometry = screen ? { x: screen.x, y: screen.y, width: screen.width, height: screen.height } : null;
   return {
-    plans: [
-      { plan: { ...base, video: { backend: "ddagrab", outputIndex: source.index }, audio }, label: "ddagrab" },
-      { plan: { ...base, video: { backend: "gdigrab", rect: screen ?? undefined }, audio }, label: "gdigrab" },
-    ],
+    plans: windowsVideoPlans(source.index, screen).map((video) => ({
+      plan: { ...base, video, audio },
+      label: video.backend,
+    })),
     geometry,
     warnings,
     windowCapture: false,
